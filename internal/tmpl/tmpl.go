@@ -40,7 +40,7 @@ type Tmpl interface {
 	RenderToBool(model map[string]interface{}, def bool) (bool, error)
 	RenderToStringList(model map[string]interface{}) ([]string, error)
 	RenderToDuration(model map[string]interface{}) (metav1.Duration, error)
-	RenderInto(model map[string]interface{}, target interface{}) error
+	RenderInto(model map[string]interface{}, targets ...interface{}) error
 }
 
 var _ Tmpl = &tmpl{}
@@ -317,14 +317,19 @@ func (tt *tmpl) RenderToStringList(model map[string]interface{}) ([]string, erro
 	return a, nil
 }
 
-// RenderInto renders the template and decodes the result into target,
+// RenderInto renders the template once and decodes the result into each target,
 // rejecting unknown fields.
-func (tt *tmpl) RenderInto(model map[string]interface{}, target interface{}) error {
+func (tt *tmpl) RenderInto(model map[string]interface{}, targets ...interface{}) error {
 	txt, err := tt.RenderToText(model)
 	if err != nil {
 		return err
 	}
-	return decodeYAML(txt, target, yaml.UnmarshalStrict, "does not have the expected structure")
+	for _, target := range targets {
+		if err := decodeYAML(txt, target, yaml.UnmarshalStrict, "does not have the expected structure"); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (tt *tmpl) RenderToBool(model map[string]interface{}, def bool) (bool, error) {
